@@ -1,0 +1,127 @@
+CREATE TABLE Region(
+   id_Region INT,
+   Nom_Region VARCHAR(50)  NOT NULL,
+   Code_INSEE VARCHAR(50)  NOT NULL,
+   PRIMARY KEY(id_Region)
+);
+
+CREATE TABLE Type(
+   id_Type INT,
+   Nom_Type VARCHAR(50)  NOT NULL,
+   PRIMARY KEY(id_Type)
+);
+
+CREATE TABLE Calendrier(
+   id_Calendrier INT,
+   Date_releve DATE NOT NULL,
+   PRIMARY KEY(id_Calendrier)
+);
+
+CREATE TABLE Rapport(
+   id_Rapport INT,
+   Titre TEXT NOT NULL,
+   Date_de_creation DATE NOT NULL,
+   Ref_rapport VARCHAR(50)  NOT NULL,
+   Analyse TEXT,
+   PRIMARY KEY(id_Rapport)
+);
+
+CREATE TABLE Ville(
+   id_Ville INT,
+   Nom_Ville VARCHAR(50)  NOT NULL,
+   Code_Postal VARCHAR(50)  NOT NULL,
+   id_Region INT NOT NULL,
+   PRIMARY KEY(id_Ville),
+   FOREIGN KEY(id_Region) REFERENCES Region(id_Region)
+);
+
+CREATE TABLE Gaz(
+   id_Gaz INT,
+   Nom_Gaz VARCHAR(50)  NOT NULL,
+   Formule VARCHAR(50)  NOT NULL,
+   id_Type INT NOT NULL,
+   PRIMARY KEY(id_Gaz),
+   FOREIGN KEY(id_Type) REFERENCES Type(id_Type)
+);
+
+CREATE TABLE Agence(
+   id_Agence INT,
+   Nom_Agence VARCHAR(50)  NOT NULL,
+   Adresse VARCHAR(50)  NOT NULL,
+   id_Ville INT NOT NULL,
+   PRIMARY KEY(id_Agence),
+   FOREIGN KEY(id_Ville) REFERENCES Ville(id_Ville)
+);
+
+CREATE TABLE Personne(
+   id_Personne INT,
+   Nom VARCHAR(50)  NOT NULL,
+   Prenom VARCHAR(50)  NOT NULL,
+   Date_de_naissance DATE NOT NULL,
+   Date_de_prise DATE NOT NULL,
+   Adresse VARCHAR(50)  NOT NULL,
+   Sexe VARCHAR(1)  NOT NULL,
+   id_Ville INT NOT NULL,
+   id_Agence INT NOT NULL,
+   PRIMARY KEY(id_Personne),
+   FOREIGN KEY(id_Ville) REFERENCES Ville(id_Ville),
+   FOREIGN KEY(id_Agence) REFERENCES Agence(id_Agence)
+);
+
+CREATE TABLE Chef_Agence(
+   id_Personne INT,
+   Diplome VARCHAR(50)  NOT NULL,
+   PRIMARY KEY(id_Personne),
+   FOREIGN KEY(id_Personne) REFERENCES Personne(id_Personne)
+);
+
+CREATE TABLE Agent_technique(
+   id_Personne INT,
+   PRIMARY KEY(id_Personne),
+   FOREIGN KEY(id_Personne) REFERENCES Personne(id_Personne)
+);
+
+CREATE TABLE Agent_administratif(
+   id_Personne INT,
+   PRIMARY KEY(id_Personne),
+   FOREIGN KEY(id_Personne) REFERENCES Personne(id_Personne)
+);
+
+CREATE TABLE Capteur(
+   id_Capteur INT,
+   Etat BOOLEAN NOT NULL,
+   id_Ville INT NOT NULL,
+   id_Personne INT NOT NULL,
+   id_Gaz INT NOT NULL,
+   PRIMARY KEY(id_Capteur),
+   FOREIGN KEY(id_Ville) REFERENCES Ville(id_Ville),
+   FOREIGN KEY(id_Personne) REFERENCES Agent_technique(id_Personne),
+   FOREIGN KEY(id_Gaz) REFERENCES Gaz(id_Gaz)
+);
+
+CREATE TABLE Releve(
+   id_Releve INT,
+   Ref_releve VARCHAR(50)  NOT NULL,
+   Valeur_ppm DOUBLE NOT NULL,
+   id_Capteur INT NOT NULL,
+   id_Calendrier INT NOT NULL,
+   PRIMARY KEY(id_Releve),
+   FOREIGN KEY(id_Capteur) REFERENCES Capteur(id_Capteur),
+   FOREIGN KEY(id_Calendrier) REFERENCES Calendrier(id_Calendrier)
+);
+
+CREATE TABLE Redaction(
+   id_Personne INT,
+   id_Rapport INT,
+   PRIMARY KEY(id_Personne, id_Rapport),
+   FOREIGN KEY(id_Personne) REFERENCES Agent_administratif(id_Personne),
+   FOREIGN KEY(id_Rapport) REFERENCES Rapport(id_Rapport)
+);
+
+CREATE TABLE Releve_concerne(
+   id_Releve INT,
+   id_Rapport INT,
+   PRIMARY KEY(id_Releve, id_Rapport),
+   FOREIGN KEY(id_Releve) REFERENCES Releve(id_Releve),
+   FOREIGN KEY(id_Rapport) REFERENCES Rapport(id_Rapport)
+);
