@@ -1,0 +1,109 @@
+1. Liste de l’ensemble des agences :
+
+SELECT * FROM projet1.agence;
+
+2. Liste de l’ensemble du personnel technique de l’agence de Bordeaux :
+
+SELECT personne.id_Personne, Nom, Prenom, Date_de_naissance, Date_de_prise, personne.Adresse, Sexe, personne.id_Ville, personne.id_Agence,
+Nom_Agence FROM projet1.personne
+JOIN projet1.agent_technique ON agent_technique.id_Personne = personne.id_Personne
+JOIN projet1.agence ON agence.id_Agence = personne.id_Agence
+WHERE Nom_Agence = 'Agence Bordeaux';
+
+3. Nombre total de capteurs déployés :
+
+SELECT COUNT(*) FROM projet1.capteur;
+
+4. Liste des rapports publiés entre 2018 et 2022 :
+
+SELECT * FROM projet1.rapport
+WHERE Date_de_creation BETWEEN '2018-01-01' AND '2022-12-31';
+
+5. Afficher les concentrations de CH4 (en ppm) dans les régions « Ile-de-France », « Bretagne » et « Occitanie » en mai et juin 2023.
+
+SELECT Valeur_ppm, gaz.Formule, region.Nom_Region, Ville.Nom_Ville, calendrier.Date_releve FROM projet1.releve
+JOIN projet1.calendrier ON calendrier.id_Calendrier = releve.id_Calendrier
+JOIN projet1.capteur ON capteur.id_Capteur = releve.id_Capteur
+JOIN projet1.gaz ON gaz.id_Gaz = capteur.id_Gaz
+JOIN projet1.ville ON ville.id_Ville = capteur.id_Ville
+JOIN projet1.region ON region.id_Region = ville.id_Region
+WHERE gaz.Formule = 'CH4' AND (calendrier.Date_releve = '2023-05-01' OR calendrier.Date_releve = '2023-06-01') 
+AND region.Nom_Region IN ('Île-de-France', 'Bretagne', 'Occitanie');
+
+6. Liste des noms des agents techniques maintenant des capteurs concernant les gaz à effet de serre provenant de l’industrie (GESI) :
+
+SELECT DISTINCT personne.id_Personne, Nom, Prenom, type.Nom_Type FROM projet1.personne
+JOIN projet1.agent_technique ON agent_technique.id_Personne = personne.id_Personne
+JOIN projet1.capteur ON capteur.id_Personne = agent_technique.id_Personne
+JOIN projet1.gaz ON gaz.id_Gaz = capteur.id_Gaz
+JOIN projet1.type ON type.id_Type = gaz.id_Type
+WHERE Nom_Type = 'GESI';
+
+7. Titres et dates des rapports concernant des concentrations de NH3, classés par ordre anti-chronologique (Formule de gaz NH3 n’existe pas dans le tableau gaz donnée donc nous avons remplacé par la formule de gaz N2O) :
+
+SELECT DISTINCT Titre, Date_de_creation, gaz.Formule FROM projet1.rapport
+JOIN projet1.releve_concerne ON releve_concerne.id_Rapport = rapport.id_Rapport
+JOIN projet1.releve ON releve.id_Releve = releve_concerne.id_Releve
+JOIN projet1.capteur ON capteur.id_Capteur = releve.id_Capteur
+JOIN projet1.gaz ON gaz.id_Gaz = capteur.id_Gaz
+WHERE gaz.Formule = 'N2O'
+ORDER BY Date_de_creation DESC; 
+
+8. Afficher le mois où la concentration de PFC a été la moins importante pour chaque région (Pareil pour la formule de gaz PFC n’existe pas donc nous avons remplacé par la formule de gaz HFC):
+
+SELECT r.Nom_Region, DATE_FORMAT(c.Date_releve, '%Y-%m') AS Mois, rel.Valeur_ppm AS Concentration_minimale, g.Formule
+FROM projet1.region r
+LEFT JOIN projet1.ville v ON v.id_Region = r.id_Region
+LEFT JOIN projet1.capteur cap ON cap.id_Ville = v.id_Ville
+LEFT JOIN projet1.gaz g ON cap.id_Gaz = g.id_Gaz AND g.Formule = 'HFC'
+LEFT JOIN projet1.releve rel ON rel.id_Capteur = cap.id_Capteur
+LEFT JOIN projet1.calendrier c ON rel.id_Calendrier = c.id_Calendrier
+WHERE (r.Nom_Region, rel.Valeur_ppm) IN (SELECT r2.Nom_Region, MIN(rel2.Valeur_ppm) FROM projet1.region r2
+LEFT JOIN projet1.ville v2 ON v2.id_Region = r2.id_Region
+LEFT JOIN projet1.capteur cap2 ON cap2.id_Ville = v2.id_Ville
+LEFT JOIN projet1.gaz g2 ON cap2.id_Gaz = g2.id_Gaz AND g2.Formule = 'HFC'
+LEFT JOIN projet1.releve rel2 ON rel2.id_Capteur = cap2.id_Capteur
+WHERE g2.id_Gaz IS NOT NULL
+GROUP BY r2.Nom_Region);  -> Ca affiche que les régions Île de France, Occitanie et Bretagne car j'ai mis que les villes qui contient dans ces 3 régions dans Releve.
+
+9. Moyenne des concentrations (en ppm) dans la région « Ile-de-France » en 2020, pour chaque gaz étudié : 
+
+SELECT gaz.Nom_Gaz, region.Nom_Region, AVG(releve.Valeur_ppm) AS Moyenne_ppm FROM projet1.releve
+JOIN projet1.calendrier ON calendrier.id_Calendrier = releve.id_Calendrier
+JOIN projet1.capteur ON capteur.id_Capteur = releve.id_Capteur
+JOIN projet1.gaz ON gaz.id_Gaz = capteur.id_Gaz
+JOIN projet1.ville ON ville.id_Ville = capteur.id_Ville
+JOIN projet1.region ON region.id_Region = ville.id_Region
+WHERE region.Nom_Region = 'Île-de-France' AND calendrier.Date_releve >= '2020-01-01' AND calendrier.Date_releve < '2020-12-31'
+GROUP BY region.Nom_Region, gaz.Nom_Gaz;
+
+10.
+
+11. Pour un gaz donné, liste des rapports contenant des données qui le concernent (on doit pouvoir donner le nom du gaz en paramètre) : 
+
+DELIMITER ||
+
+CREATE PROCEDURE rapports_par_gaz (IN nom_gaz_param VARCHAR(50))
+BEGIN
+SELECT DISTINCT r.id_Rapport, r.Titre, r.Date_de_creation, g.Nom_Gaz FROM projet1.rapport r
+JOIN projet1.releve_concerne rc ON rc.id_Rapport = r.id_Rapport
+JOIN projet1.releve rel ON rel.id_Releve = rc.id_Releve
+JOIN projet1.capteur c ON c.id_Capteur = rel.id_Capteur
+JOIN projet1.gaz g ON g.id_Gaz = c.id_Gaz
+WHERE g.Nom_Gaz = nom_gaz_param;
+END ||
+
+DELIMITER ;
+
+CALL rapports_par_gaz('Nom de gaz');
+
+12. Liste des régions dans lesquelles il y a plus de capteurs que de personnel d’agence : 
+
+use projet1;
+SELECT reg.Nom_Region FROM Region reg
+JOIN Ville v ON reg.id_Region = v.id_Region
+JOIN Agence a ON v.id_Ville = a.id_Ville
+LEFT JOIN Personne p ON a.id_Agence = p.id_Agence
+LEFT JOIN Capteur c ON p.id_Personne = c.id_Personne
+GROUP BY reg.id_Region
+HAVING COUNT(DISTINCT c.id_Capteur) > COUNT(DISTINCT p.id_Personne);
